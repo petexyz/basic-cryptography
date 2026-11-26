@@ -1,0 +1,155 @@
+:root {
+  --bg: #f4f3ef;
+  --card: #ffffff;
+  --ink: #1d2330;
+  --muted: #5b6475;
+  --line: #dcd9d0;
+  --good: #1b7f4b;
+  --linear: #1b7f4b;
+  --sparse: #a35c00;
+  --exhaustive: #b3261e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #12151c;
+    --card: #1b202a;
+    --ink: #e8eaf0;
+    --muted: #a2abbd;
+    --line: #333a48;
+    --good: #5fd596;
+    --linear: #5fd596;
+    --sparse: #f0aa4b;
+    --exhaustive: #ff8a80;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  padding: 24px clamp(12px, 3vw, 40px) 48px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+header, .note { max-width: 900px; margin: 0 auto 24px; }
+header { text-align: center; }
+h1 { line-height: 1.2; margin: 0 0 12px; }
+blockquote {
+  margin: 16px 0;
+  font: italic 1.2rem/1.6 Georgia, "Times New Roman", serif;
+}
+
+.controls { display: flex; gap: 12px; justify-content: center; align-items: center; flex-wrap: wrap; }
+.key-length {
+  flex-basis: 100%;
+  display: flex;
+  gap: 20px;
+  justify-content: center;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.key-length legend { width: 100%; font-weight: 600; text-align: center; }
+.key-length label { cursor: pointer; }
+button {
+  font: inherit;
+  font-weight: 600;
+  padding: 10px 22px;
+  border-radius: 8px;
+  border: 2px solid var(--ink);
+  background: var(--ink);
+  color: var(--bg);
+  cursor: pointer;
+}
+button.secondary { background: transparent; color: var(--ink); }
+button:disabled { opacity: 0.4; cursor: default; }
+.error { color: var(--exhaustive); font-weight: 600; }
+
+#panels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  max-width: 1600px;
+  margin: 0 auto 32px;
+}
+@media (max-width: 1000px) {
+  #panels { grid-template-columns: minmax(0, 1fr); max-width: 640px; }
+}
+
+/* Subgrid keeps matching rows level across the three panels. */
+.panel {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 21;
+  row-gap: 0;
+  align-content: start;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-top: 6px solid var(--accent);
+  border-radius: 12px;
+  padding: 16px;
+}
+.panel.linear { --accent: var(--linear); }
+.panel.sparse { --accent: var(--sparse); }
+.panel.exhaustive { --accent: var(--exhaustive); }
+.panel.cracked { box-shadow: 0 0 0 2px var(--good); }
+
+.panel h2 { margin: 0; color: var(--accent); }
+.panel h3 { margin: 16px 0 4px; font-size: 0.9rem; align-self: end; }
+.panel p { margin: 6px 0; }
+.panel small, .p-secret-note, .p-estimate, .p-analogy, .fine {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+.p-bigo { font-weight: 700; }
+
+.mono {
+  display: block;
+  font: 0.82rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: var(--bg);
+  border-radius: 6px;
+  padding: 8px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.scroll { max-height: 8.5em; overflow-y: auto; }
+.solved { color: var(--good); font-weight: 700; }
+
+.countdown { display: flex; flex-wrap: wrap; gap: 4px; align-content: start; }
+.unit {
+  flex: 1 1 56px;
+  min-width: 0;
+  text-align: center;
+  background: var(--bg);
+  border-radius: 6px;
+  padding: 6px 2px;
+}
+.unit b {
+  display: block;
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+.unit span { font-size: 0.7rem; color: var(--muted); }
+/* Years can run to dozens of digits, so they get a full row. */
+.unit-years { flex-basis: 100%; }
+.unit-years b { font-size: 1.1rem; line-height: 1.9; }
+.unit-years span { display: block; font-size: 0.9rem; font-weight: 700; color: var(--ink); }
+
+progress { width: 100%; height: 10px; margin-top: 8px; accent-color: var(--accent); }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 8px 0 0; }
+dt { color: var(--muted); }
+dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+
+.result p { font-family: Georgia, "Times New Roman", serif; color: var(--good); }
+
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; background: var(--card); }
+th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+th small, td small { display: block; color: var(--muted); font-weight: 400; }

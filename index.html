@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How long does it take to crack AES?</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>How long does it take to crack a secret code?</h1>
+  <p>One sentence is locked three times with <strong>AES-<span class="key-bits">128</span></strong>, a widely used encryption standard.
+     Three searches then run side by side, each trying to find a key. What differs is
+     <strong>how much the code-breaker already knows</strong>.</p>
+  <blockquote id="plaintext"></blockquote>
+  <div class="controls">
+    <fieldset class="key-length">
+      <legend>Key length</legend>
+      <label><input type="radio" name="bits" value="128" autocomplete="off" checked> 128 bits</label>
+      <label><input type="radio" name="bits" value="256" autocomplete="off"> 256 bits</label>
+    </fieldset>
+    <button id="start" type="button">Start all three</button>
+    <button id="reset" type="button" class="secondary">New keys / reset</button>
+  </div>
+  <p class="fine">Changing the key length makes new keys and resets all three searches. At 256 bits, the
+     polynomial search takes much longer: often several minutes.</p>
+  <p id="page-error" class="error" hidden></p>
+</header>
+
+<section class="note">
+  <h2>With the key vs. without it</h2>
+  <p><strong>With the key,</strong> unlocking is quick: the work grows in step with the length of the message,
+     written O(n). <span id="with-key-time"></span></p>
+  <p><strong>Without the key,</strong> a code-breaker has to search for it. For AES with a random key, the only
+     practical approach for a code-breaker with no clues is to try keys one after another. The first two panels
+     below can go faster <strong>only because we invented a weakness for them</strong>. These are teaching
+     examples, not flaws in AES.</p>
+</section>
+
+<main id="panels"></main>
+
+<template id="panel-template">
+  <article class="panel">
+    <h2 class="p-title"></h2>
+    <p class="p-bigo"></p>
+    <p class="p-clue"></p>
+    <p class="p-analogy"></p>
+
+    <h3>Secret key <small>(shown for you; the search does not read it)</small></h3>
+    <code class="p-secret mono"></code>
+    <p class="p-secret-note"></p>
+
+    <h3>Starting counter (IV) <small>(not secret)</small></h3>
+    <code class="p-iv mono"></code>
+
+    <h3>Encrypted text</h3>
+    <code class="p-cipher mono scroll"></code>
+
+    <h3>Time left to try every remaining guess <small>(worst case)</small></h3>
+    <div class="countdown" role="timer"></div>
+    <p class="p-estimate">Press “Start all three” to measure your computer’s speed.</p>
+
+    <progress max="1" value="0"></progress>
+    <dl>
+      <dt>Status</dt><dd class="p-status">Waiting</dd>
+      <dt>Guesses made</dt><dd class="p-tried">0</dd>
+      <dt>Most guesses needed</dt><dd class="p-total"></dd>
+      <dt>Time running</dt><dd class="p-elapsed">0.0 seconds</dd>
+    </dl>
+
+    <h3 class="p-guess-label">Current guess at the key</h3>
+    <code class="p-guess mono">—</code>
+    <h3>What that guess unlocks <small>(first 16 characters)</small></h3>
+    <code class="p-preview mono">—</code>
+
+    <div class="result" hidden>
+      <h3>Unlocked sentence</h3>
+      <p class="p-result"></p>
+    </div>
+  </article>
+</template>
+
+<section class="note">
+  <h2>What “Big O” means: keep doubling the key length</h2>
+  <p>Big O describes how the work <em>grows</em> as the problem gets bigger, which a single run can’t show.
+     Here <em>k</em> is the key length in bits. Each figure is the most guesses needed, with the time that would take
+     underneath.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Search</th><th>128-bit key</th><th>256-bit key</th><th>512-bit key<small>hypothetical</small></th><th>Each time the key doubles</th></tr></thead>
+      <tbody id="growth"></tbody>
+    </table>
+  </div>
+  <p><strong>There is no AES-512.</strong> AES keys are 128, 192 or 256 bits long. The 512-bit column is
+     arithmetic only, showing what the same three searches would face with a key that long, so there is no live
+     512-bit run.</p>
+  <p class="fine">Times assume 150,000 guesses per second for the polynomial and exponential searches, a round
+     figure for illustration, and the slow-motion 100 guesses per second for the linear search. The countdowns
+     above use their own speeds.</p>
+  <p>The polynomial case stays polynomial only because the number of 1 bits is fixed at 4,
+     however long the key gets.</p>
+</section>
+
+<section class="note">
+  <h2>The takeaway</h2>
+  <p>AES with a randomly chosen key holds up. What puts a message at risk is a system that leaks clues
+     or a key that is predictable.</p>
+  <p class="fine">About this demo: it uses AES in counter (CTR) mode. The two full searches assume the code-breaker
+     knows the message begins “Four score and s”, which is how they recognise the right key. Real systems
+     commonly use AES-GCM, which also detects tampering. The linear panel is deliberately slowed so you can
+     watch it. Speeds are for this web page on this computer; specialised hardware is far faster, but still
+     nowhere near enough to try every AES-<span class="key-bits">128</span> key.</p>
+</section>
+
+<script src="search.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
