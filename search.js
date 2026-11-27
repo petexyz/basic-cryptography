@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * The three key searches. Every guess is tested with the browser's built-in
+ * The two key searches. Every guess is tested with the browser's built-in
  * AES (Web Crypto API).
  *
  * searchCore() must stay self-contained (no outside variables): the page turns
@@ -63,14 +63,16 @@ function searchCore() {
     };
   }
 
-  // Every possible key, starting at all zeros.
-  function allKeys(keyBytes) {
+  // Every key that begins with knownStart: count through all the remaining bytes.
+  function allKeys(keyBytes, knownStart = new Uint8Array(0)) {
     const counter = new Uint8Array(keyBytes);
+    counter.set(knownStart);
+    const unknown = counter.subarray(knownStart.length);
     let more = true;
     return () => {
       if (!more) return null;
       const key = counter.slice();
-      more = incrementKey(counter);
+      more = incrementKey(unknown);
       return key;
     };
   }
@@ -90,51 +92,20 @@ function searchCore() {
       const outputs = await Promise.all(keys.map((k) => aesCtr(k, iv, cipherBlock)));
       const hit = outputs.findIndex((out) => sameBytes(out, knownBlock));
       if (hit >= 0) {
-        return { found: true, tried: tried + hit + 1, key: keys[hit], preview: outputs[hit] };
+        return { found: true, tried: tried + hit + 1, key: keys[hit] };
       }
       tried += keys.length;
 
       if (Date.now() - lastReport >= reportMs) {
         lastReport = Date.now();
-        report({ tried, key: keys[keys.length - 1], preview: outputs[outputs.length - 1] });
+        report({ tried, key: keys[keys.length - 1] });
       }
     }
-  }
-
-  /*
-   * An INVENTED flaw, for teaching: a checker that says whether one single key
-   * byte is right. Real AES offers nothing like this. The checker holds the
-   * secret; the search below can only ask it yes/no questions.
-   */
-  function makeLeakyChecker(secretKey) {
-    const secret = Uint8Array.from(secretKey);
-    return (index, value) => secret[index] === value;
-  }
-
-  /*
-   * Solve the key one byte at a time using the leaky checker.
-   * pace(tried) resolves when guess number `tried` is allowed to happen.
-   */
-  async function byteByByte({ keyBytes, check, pace, onGuess }) {
-    const key = new Uint8Array(keyBytes);
-    let tried = 0;
-    for (let index = 0; index < keyBytes; index++) {
-      let solved = false;
-      for (let value = 0; value < 256 && !solved; value++) {
-        await pace(tried + 1);
-        key[index] = value;
-        tried++;
-        solved = check(index, value);
-        await onGuess({ tried, key, index, value, solved });
-      }
-      if (!solved) return { found: false, tried };
-    }
-    return { found: true, tried, key };
   }
 
   return {
     BLOCK_BYTES, aesCtr, sameBytes, keyFromBitPositions, nextCombination,
-    incrementKey, sparseKeys, allKeys, bruteForce, makeLeakyChecker, byteByByte,
+    incrementKey, sparseKeys, allKeys, bruteForce,
   };
 }
 
@@ -143,50 +114,16 @@ function workerMain(core) {
   self.onmessage = async ({ data }) => {
     const post = (type, body) => self.postMessage({ type, ...body });
     try {
-      if (data.mode === 'linear') {
-        const start = Date.now();
-        let lastReport = 0;
-        let solvedBytes = 0;
-        const keyBytes = data.secretKey.length;
-        const result = await core.byteByByte({
-          keyBytes,
-          check: core.makeLeakyChecker(data.secretKey),
-          // Slow motion. Based on elapsed time, so it catches up if timers are delayed.
-          pace: async (n) => {
-            for (;;) {
-              const wait = start + (n / data.guessesPerSecond) * 1000 - Date.now();
-              if (wait <= 0) return;
-              await new Promise((r) => setTimeout(r, wait));
-            }
-          },
-          onGuess: async ({ tried, key, index, value, solved }) => {
-            if (solved) solvedBytes = index + 1;
-            if (!solved && Date.now() - lastReport < 50) return;
-            lastReport = Date.now();
-            const guess = key.slice();
-            const preview = await core.aesCtr(guess, data.iv, data.cipherBlock);
-            post('progress', {
-              tried, key: guess, preview, solvedBytes,
-              remaining: (keyBytes - solvedBytes) * 256 - (solved ? 0 : value + 1),
-            });
-          },
-        });
-        if (result.found) {
-          result.preview = await core.aesCtr(result.key, data.iv, data.cipherBlock);
-        }
-        post('done', result);
-      } else {
-        const result = await core.bruteForce({
-          nextKey: data.mode === 'sparse'
-            ? core.sparseKeys(data.weight, data.keyBytes)
-            : core.allKeys(data.keyBytes),
-          iv: data.iv,
-          cipherBlock: data.cipherBlock,
-          knownBlock: data.knownBlock,
-          report: (p) => post('progress', p),
-        });
-        post('done', result);
-      }
+      const result = await core.bruteForce({
+        nextKey: data.mode === 'sparse'
+          ? core.sparseKeys(data.weight, data.keyBytes)
+          : core.allKeys(data.keyBytes, data.knownStart),
+        iv: data.iv,
+        cipherBlock: data.cipherBlock,
+        knownBlock: data.knownBlock,
+        report: (p) => post('progress', p),
+      });
+      post('done', result);
     } catch (err) {
       post('error', { message: String((err && err.message) || err) });
     }
