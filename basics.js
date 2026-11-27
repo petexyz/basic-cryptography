@@ -3,7 +3,8 @@
 /*
  * The hands-on example on the basics page (index.html).
  *
- * It is a teaching cipher: XOR each message byte with a key that repeats.
+ * It is a teaching cipher: XOR each message byte with the matching key byte.
+ * The key always has one character for each character of the word.
  * It is NOT secure. Do not use it to protect anything.
  */
 
@@ -22,9 +23,24 @@ function toHex(byte) {
   return byte.toString(16).toUpperCase().padStart(2, '0');
 }
 
-/** XOR each byte with the repeating key. The same call encrypts and decrypts. */
+/** XOR each byte with the key byte in the same position. The same call encrypts and decrypts. */
 function xorWithKey(bytes, keyBytes) {
-  return bytes.map((byte, i) => byte ^ keyBytes[i % keyBytes.length]);
+  return bytes.map((byte, i) => byte ^ keyBytes[i]);
+}
+
+/** Trim or repeat `text` until it is exactly `length` characters. `text` must not be empty. */
+function fitToLength(text, length) {
+  return text.repeat(Math.ceil(length / text.length)).slice(0, length);
+}
+
+/** What to tell the visitor if a key's length doesn't match the word. Empty if it does. */
+function lengthAdvice(key, word) {
+  const difference = word.length - key.length;
+  if (difference === 0) return '';
+  const count = Math.abs(difference);
+  const characters = count === 1 ? 'character' : 'characters';
+  const action = difference > 0 ? `Add ${count} more ${characters}.` : `Remove ${count} ${characters}.`;
+  return `The key needs one character for each character of the word. ${action}`;
 }
 
 /** True for visible English (ASCII) characters and spaces, at least one. */
@@ -57,10 +73,7 @@ function decryptWord(encrypted, word, key) {
 /** Explain the result of decrypting. In this toy a partly right key reveals part of the word. */
 function describeDecryption({ matches }, word, encryptKey, decryptKey) {
   if (decryptKey === encryptKey) return 'That is the encryption key, so the whole word comes back.';
-  if (matches === word.length) {
-    return 'That key is written differently, but it puts the same letters under this word, so the word comes back.';
-  }
-    if (decryptKey.toUpperCase() === encryptKey.toUpperCase()) {
+  if (decryptKey.toUpperCase() === encryptKey.toUpperCase()) {
     return `Only the capitals differ, but capitals matter: a capital and a small letter are different numbers. ` +
       `${matches} of ${word.length} characters match the original exactly.`;
   }
@@ -68,20 +81,18 @@ function describeDecryption({ matches }, word, encryptKey, decryptKey) {
     'can reveal part of the word. With AES, even a nearly right key gives only gibberish.';
 }
 
-/** Work out every value the page shows for one word and key. */
+/** Work out every value the page shows for a word and a key of the same length. */
 function encryptWord(word, key) {
   const plain = toBytes(word);
   const keyBytes = toBytes(key);
   const encrypted = xorWithKey(plain, keyBytes);
-  // The key byte that lines up with each character of the word.
-  const keyStream = plain.map((_, i) => keyBytes[i % keyBytes.length]);
   return {
     plain,
-    keyStream,
+    keyBytes,
     encrypted,
     decrypted: xorWithKey(encrypted, keyBytes),
     letters: Array.from(word, showCharacter),
-    keyLetters: keyStream.map((byte) => showCharacter(String.fromCharCode(byte))),
+    keyLetters: Array.from(key, showCharacter),
   };
 }
 
@@ -106,12 +117,12 @@ function setUpBasicsPage() {
    * The first character, one switch (bit) at a time. There is one table row
    * per switch, so that all eight fit on a narrow phone.
    */
-  const renderSwitches = ({ plain, keyStream, encrypted, decrypted, letters, keyLetters }) => {
+  const renderSwitches = ({ plain, keyBytes, encrypted, decrypted, letters, keyLetters }) => {
     const asSwitches = (byte) => Array.from(toBinary(byte), (bit) => (bit === '1' ? 'on' : 'off'));
-    const actions = Array.from(toBinary(keyStream[0]), (bit) => (bit === '1' ? 'flip' : 'leave'));
+    const actions = Array.from(toBinary(keyBytes[0]), (bit) => (bit === '1' ? 'flip' : 'leave'));
     const columns = [
       { name: `Message “${letters[0]}”`, values: asSwitches(plain[0]) },
-      { name: `Key “${keyLetters[0]}”`, values: asSwitches(keyStream[0]) },
+      { name: `Key “${keyLetters[0]}”`, values: asSwitches(keyBytes[0]) },
       { name: 'So…', values: actions },
       { name: 'Encrypted', values: asSwitches(encrypted[0]), className: 'answer' },
       { name: `Same key again: back to “${letters[0]}”`, values: asSwitches(decrypted[0]), className: 'answer' },
@@ -132,18 +143,35 @@ function setUpBasicsPage() {
     $('switches').replaceChildren(headings, ...rows);
   };
 
+  // What the visitor last typed in each key box. Remembering it means that
+  // erasing the word and typing a new one doesn't lose their key.
+  let typedKey = '';
+  let typedDecryptKey = '';
   // The decryption key copies the encryption key until the visitor types their own.
   let decryptKeyFollows = true;
+
+  /** After the word changes, make the key boxes the same length as the word. */
+  const fitKeysToWord = () => {
+    const { length } = $('word').value;
+    if (length === 0) return; // nothing to match yet
+    for (const id of ['key', 'unlock-key']) $(id).maxLength = length;
+    if (isSimpleText(typedKey)) $('key').value = fitToLength(typedKey, length);
+    if (!decryptKeyFollows && isSimpleText(typedDecryptKey)) {
+      $('unlock-key').value = fitToLength(typedDecryptKey, length);
+    }
+  };
 
   /** Show what the key in the "decrypt" box gives back. */
   const renderDecryption = () => {
     const word = $('word').value;
     const encryptKey = $('key').value;
     const decryptKey = $('unlock-key').value;
-    if (!isSimpleText(decryptKey)) {
+    const advice = isSimpleText(decryptKey)
+      ? lengthAdvice(decryptKey, word)
+      : 'Type a key to decrypt with, using only English letters, numbers, spaces or common symbols.';
+    if (advice) {
       $('decrypted').textContent = '';
-      $('decrypt-verdict').textContent =
-        'Type a key to decrypt with, using only English letters, numbers, spaces or common symbols.';
+      $('decrypt-verdict').textContent = advice;
       return;
     }
     const result = decryptWord(encryptWord(word, encryptKey).encrypted, word, decryptKey);
@@ -151,24 +179,35 @@ function setUpBasicsPage() {
     $('decrypt-verdict').textContent = describeDecryption(result, word, encryptKey, decryptKey);
   };
 
-  /** Redraw the page from what is typed in the boxes. */
+  /** Redraw the page from what is in the boxes. */
   const render = () => {
     const word = $('word').value;
     const key = $('key').value;
-    const valid = isSimpleText(word) && isSimpleText(key);
-    $('input-error').hidden = valid;
-    for (const section of document.querySelectorAll('.needs-input')) section.hidden = !valid;
-    if (!valid) {
-      $('input-error').textContent =
-        'Enter both a word and a key, using only English letters, numbers, spaces or common symbols.';
-      return;
-    }
+    const typedProperly = isSimpleText(word) && isSimpleText(key);
+    const advice = typedProperly ? lengthAdvice(key, word) : '';
+    $('input-error').hidden = typedProperly;
+    $('input-error').textContent = typedProperly
+      ? ''
+      : 'Enter both a word and a key, using only English letters, numbers, spaces or common symbols.';
+    $('key-length-note').textContent = advice;
+    const ready = typedProperly && !advice;
+    for (const section of document.querySelectorAll('.needs-input')) section.hidden = !ready;
+    if (!ready) return;
 
     const values = encryptWord(word, key);
     $('cipher').textContent = values.encrypted.map(toHex).join(' ');
     if (decryptKeyFollows) $('unlock-key').value = key;
     renderSwitches(values);
     renderDecryption();
+  };
+
+  /** Put back the starting example. */
+  const restoreExample = () => {
+    decryptKeyFollows = true;
+    typedKey = 'KEY';
+    $('word').value = 'secret';
+    fitKeysToWord();
+    render();
   };
 
   /** The table of the 16 hex symbols and the 4 bits each one stands for. */
@@ -182,26 +221,28 @@ function setUpBasicsPage() {
     fillTable($('hex-table'), rows);
   };
 
-  $('word').addEventListener('input', render);
-  $('key').addEventListener('input', render);
-  $('unlock-key').addEventListener('input', () => {
-    decryptKeyFollows = false;
-    renderDecryption();
-  });
-  $('restore').addEventListener('click', () => {
-    decryptKeyFollows = true;
-    $('word').value = 'secret';
-    $('key').value = 'KEY';
+  $('word').addEventListener('input', () => {
+    fitKeysToWord();
     render();
   });
+  $('key').addEventListener('input', () => {
+    typedKey = $('key').value;
+    render();
+  });
+  $('unlock-key').addEventListener('input', () => {
+    decryptKeyFollows = false;
+    typedDecryptKey = $('unlock-key').value;
+    renderDecryption();
+  });
+  $('restore').addEventListener('click', restoreExample);
   renderHexTable();
-  render();
+  restoreExample();
 }
 
 // Node (the unit tests) loads the functions; a browser sets up the page.
 if (typeof module !== 'undefined') {
   module.exports = {
-    toBytes, toBinary, toHex, xorWithKey, isSimpleText, showCharacter, encryptWord, decryptWord,
+    toBytes, toBinary, toHex, xorWithKey, fitToLength, lengthAdvice, isSimpleText, showCharacter, encryptWord, decryptWord,
     describeDecryption, setUpBasicsPage,
   };
 }

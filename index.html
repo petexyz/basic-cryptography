@@ -36,12 +36,13 @@
   <p>This is a <strong>toy for learning, not real protection</strong>. Please don’t type a real password.</p>
   <div class="inputs">
     <label>Word <input id="word" type="text" value="secret" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-    <label>Key <input id="key" type="text" value="KEY" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label>Key <input id="key" type="text" value="KEYKEY" maxlength="6" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
     <button id="restore" type="button" class="secondary">Restore example</button>
   </div>
-  <p class="fine">Up to 12 English letters, numbers, spaces or common symbols. Capitals matter. A short key is
-     repeated along the word.</p>
+  <p class="fine">Up to 12 English letters, numbers, spaces or common symbols. Capitals matter. The key has one
+     character for each character of the word, so its length changes with the word.</p>
   <p id="input-error" class="error" role="alert" hidden></p>
+  <p id="key-length-note" class="error" role="status"></p>
   <div class="needs-input">
     <p>Encrypted:</p>
     <p class="big mono" id="cipher"></p>
@@ -50,7 +51,7 @@
     <p><strong>Below, it is decrypted again.</strong> Change one letter in the <em>decryption</em> key box and see what
        comes back.</p>
     <div class="inputs">
-      <label>Key used to decrypt <input id="unlock-key" type="text" value="KEY" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+      <label>Key used to decrypt <input id="unlock-key" type="text" value="KEYKEY" maxlength="6" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
     </div>
     <p>Decrypted:</p>
     <p class="big result-word" id="decrypted"></p>
@@ -106,8 +107,8 @@
 
 <section class="note">
   <h2>This is a lesson, not real protection</h2>
-  <p>A short key that repeats leaves patterns. In the starting example, both letter <strong>e</strong>s line up with
-     the key letter <strong>E</strong>, so both become <strong>20</strong> in hex. Code-breakers can use patterns like
+  <p>A key made by repeating a short one leaves patterns. The starting key, <strong>KEYKEY</strong>, is just
+     <strong>KEY</strong> twice. Both letter <strong>e</strong>s line up with the key letter <strong>E</strong>, so both become <strong>20</strong> in hex. Code-breakers can use patterns like
      this. Also, someone who knows or guesses part of the message, has the matching encrypted text and knows where
      they line up can work out that part of the key.</p>
   <p><strong>AES</strong>, a widely used method, is much stronger than this toy.</p>
