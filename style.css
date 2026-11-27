@@ -80,7 +80,7 @@ button:disabled { opacity: 0.4; cursor: default; }
 .panel {
   display: grid;
   grid-template-rows: subgrid;
-  grid-row: span 9;
+  grid-row: span 10;
   row-gap: 0;
   align-content: start;
   background: var(--card);
@@ -171,13 +171,20 @@ th small, td small { display: block; color: var(--muted); font-weight: 400; }
 nav { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: center; margin-bottom: 16px; }
 nav a[aria-current] { text-decoration: none; border-bottom: 3px solid var(--good); }
 a { color: inherit; font-weight: 600; }
+.site-name { font-weight: 800; }
 
 /* Basics page */
-.basics .note.wide, .basics #worked .note { max-width: 1100px; }
+.basics .note.wide { max-width: 1100px; }
 .basics .note h3 { margin-bottom: 4px; }
 .bits th { white-space: nowrap; }
 .bits td { text-align: center; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; }
 .bits .answer td { font-weight: 700; color: var(--good); }
+#switches th, #switches td { padding: 4px 6px; text-align: center; white-space: normal; }
+#switches td.answer { font-weight: 700; color: var(--good); }
+@media (max-width: 600px) {
+  #switches { font-size: 0.8rem; }
+  #switches th, #switches td { padding: 4px 2px; overflow-wrap: break-word; }
+}
 .callout { border-left: 4px solid var(--sparse); background: var(--card); padding: 10px 14px; }
 .inputs { display: flex; flex-wrap: wrap; gap: 16px; align-items: end; }
 .inputs label { display: flex; flex-direction: column; font-weight: 600; }
@@ -194,16 +201,30 @@ a { color: inherit; font-weight: 600; }
 .big { font-size: 1.5rem; font-weight: 700; text-align: center; }
 .basics .big.mono { font-size: 1.4rem; background: var(--card); }
 .result-word { color: var(--good); white-space: pre-wrap; }
-.math-promise { background: var(--card); border: 2px solid var(--good); border-radius: 12px; padding: 4px 20px; }
+.math-promise { background: var(--card); border: 2px solid var(--good); border-radius: 12px; padding: 4px 20px 12px; font-size: 1.1rem; }
 
 /* Where it's used page */
 .uses .note { max-width: 1000px; }
 .uses table th[scope="row"] { width: 22%; }
 .uses li { margin-bottom: 6px; }
+
 .uses .yes, .uses .maybe, .uses .no { font-weight: 700; }
 .uses .yes { color: var(--good); }
 .uses .maybe { color: var(--sparse); }
 .uses .no { color: var(--exhaustive); }
+.inputs select { font: 1.1rem ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 8px 10px; border: 2px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); }
+/* The tables in the RSA example stay as tables, shrinking to fit narrow phones. */
+.rsa-table th, .rsa-table td { text-align: center; padding: 4px 6px; }
+@media (max-width: 600px) {
+  .rsa-table { font-size: 0.75rem; }
+  .rsa-table th, .rsa-table td { padding: 4px 2px; overflow-wrap: anywhere; }
+}
+/* On the narrowest phones, smaller headings avoid splitting words in half. */
+@media (max-width: 360px) {
+  .rsa-table th { font-size: 0.62rem; }
+}
+/* An empty message box is invisible, but stays in place so screen readers hear it fill. */
+.callout:empty { border: 0; padding: 0; margin: 0; background: none; }
 @media (max-width: 600px) {
   .uses thead { display: none; }
   .uses table, .uses tbody, .uses tr, .uses th, .uses td { display: block; }
@@ -212,6 +233,7 @@ a { color: inherit; font-weight: 600; }
   .uses th, .uses td { border: 0; padding: 6px 10px; }
   .uses td::before { content: attr(data-label) ": "; color: var(--muted); font-weight: 400; }
 }
+/* A wide table that becomes a list of labelled values on phones. */
 @media (max-width: 600px) {
   .stack thead { display: none; }
   .stack, .stack tbody, .stack tr, .stack td { display: block; }
@@ -220,6 +242,37 @@ a { color: inherit; font-weight: 600; }
   .stack td:first-child { font-weight: 700; }
   .stack td:not(:first-child)::before { content: attr(data-label) ": "; color: var(--muted); }
 }
+
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+summary { cursor: pointer; font-weight: 600; }
+
+/* SSL / TLS page */
+.scenarios { border: 1px solid var(--line); border-radius: 8px; padding: 8px 14px; margin: 0 0 12px; }
+.scenarios legend { font-weight: 600; padding: 0 6px; }
+.scenarios label { display: block; padding: 4px 0; cursor: pointer; }
+.steps-list { list-style: none; padding: 0; margin: 0; }
+.step { background: var(--card); border: 1px solid var(--line); border-left: 6px solid var(--good); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; }
+.step.warn { border-left-color: var(--sparse); }
+.step.stop { border-left-color: var(--exhaustive); }
+.step h3 { margin: 0; }
+.step p { margin: 6px 0; }
+.step .step-who { color: var(--muted); font-size: 0.85rem; margin-top: 0; }
+.checks { list-style: none; padding: 0; margin: 8px 0; font-weight: 700; }
+.checks .pass { color: var(--good); }
+.checks .fail { color: var(--exhaustive); }
+.watcher { background: var(--bg); border-radius: 6px; padding: 8px 10px; font-size: 0.85rem; }
+.watcher strong, .watcher span, .watcher code { display: block; overflow-wrap: anywhere; }
+.watcher span { color: var(--muted); margin-top: 4px; }
+
+/* Answer to the half-key puzzle */
+.answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.answer-card { background: var(--card); border: 1px solid var(--line); border-top: 5px solid; border-radius: 10px; padding: 8px 14px; }
+.answer-card.sparse { border-top-color: var(--sparse); }
+.answer-card.exhaustive { border-top-color: var(--exhaustive); }
+.answer-card h3 { margin: 0 0 4px; font-size: 1rem; }
+.answer-card strong { display: block; font-size: 1.35rem; line-height: 1.3; }
+.answer-card small { display: block; color: var(--muted); }
+.answer-card p { margin: 6px 0 0; }
 
 /* Simulator page: keep the searches on one screen. */
 body.sim { padding-top: 8px; }
@@ -235,6 +288,7 @@ body.sim { padding-top: 8px; }
 .panel h2 { font-size: 1.25rem; line-height: 1.25; }
 .panel .p-short { font-size: 0.9rem; line-height: 1.35; margin: 4px 0 8px; }
 .panel .p-result, .panel .p-result.locked, .panel .p-result.scrambled { height: 9.5em; overflow-y: auto; }
+.panel .p-result-label { margin: 0 0 4px; font-size: 0.8rem; }
 .panel .p-readout { font-size: 0.8rem; line-height: 1.35; min-height: 2.7em; }
 .panel h3 { margin-top: 6px; }
 .unit { flex-basis: 40px; padding: 2px; }
@@ -248,6 +302,11 @@ body.sim { padding-top: 8px; }
 
 @media (max-width: 700px) {
   body.sim { padding-left: 4px; padding-right: 4px; }
+  /* Less empty space above the searches, so that they fit on a common phone screen. */
+  body.sim { padding-top: 2px; }
+  .sim nav { margin-bottom: 2px; }
+  .sim header { margin-bottom: 4px; }
+  .sim h1 { margin-bottom: 2px; }
   .sim h1 { font-size: 1.1rem; }
   .sim header p { font-size: 0.85rem; }
   .sim button { font-size: 0.85rem; padding: 6px 10px; }
@@ -259,6 +318,7 @@ body.sim { padding-top: 8px; }
   .panel .p-result, .panel .p-result.locked, .panel .p-result.scrambled { height: 10em; padding: 4px; font-size: 0.68rem; line-height: 1.4; }
   .panel .p-readout { font-size: 0.66rem; }
   .panel h3 { font-size: 0.72rem; }
+  .panel .p-result-label { font-size: 0.66rem; }
   .panel h3 small, .panel .unit-years span { font-size: 0.66rem; }
   .countdown { gap: 2px; }
   .unit { flex-basis: 28%; padding: 1px 0; }

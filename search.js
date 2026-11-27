@@ -5,7 +5,7 @@
  * AES (Web Crypto API).
  *
  * searchCore() must stay self-contained (no outside variables): the page turns
- * its source text into a Web Worker, so that it also works when index.html is
+ * its source text into a Web Worker, so that it also works when aes.html is
  * opened straight from disk.
  */
 function searchCore() {
@@ -109,7 +109,10 @@ function searchCore() {
   };
 }
 
-// Runs inside each Web Worker.
+/**
+ * Runs inside each Web Worker: waits for a search job, then posts 'progress',
+ * 'done' or 'error' messages back to the page. `core` is searchCore()'s result.
+ */
 function workerMain(core) {
   self.onmessage = async ({ data }) => {
     const post = (type, body) => self.postMessage({ type, ...body });
@@ -130,4 +133,5 @@ function workerMain(core) {
   };
 }
 
-if (typeof module !== 'undefined') module.exports = { searchCore };
+// Node (the unit tests) loads these; in a browser they are ordinary globals.
+if (typeof module !== 'undefined') module.exports = { searchCore, workerMain };

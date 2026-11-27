@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Public key cryptography: why is it safe? · Basic Cryptography</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="public">
+<nav>
+  <span class="site-name">Basic Cryptography</span>
+  <a href="index.html">1. The basics</a>
+  <a href="public.html" aria-current="page">2. Public keys</a>
+  <a href="uses.html">3. Where it’s used</a>
+  <a href="ssl.html">4. SSL / TLS</a>
+  <a href="aes.html">5. Cracking AES</a>
+</nav>
+
+<header>
+  <h1>If the key is public, why is it safe?</h1>
+  <p>You want to send someone a secret, and others may be listening. If you both need the same key, how do you
+     share it? Anyone who copies it can read your messages. <strong>Public key cryptography</strong> helps solve this, even if you have never met. You must still check
+     whose key you have.</p>
+</header>
+
+<section class="note short-answer">
+  <h2>The short answer</h2>
+  <p>In public key encryption, there are <strong>two keys, not one</strong>.</p>
+  <ul>
+    <li>The <strong>public key encrypts</strong>. Give it to anyone.</li>
+    <li>The <strong>private key decrypts</strong>. You never share it.</li>
+  </ul>
+  <p>In real, properly used systems, there is <strong>no known practical way</strong> for the public key to open a
+     message. So copying it lets someone <em>send</em> you a secret, not <em>read</em> one.</p>
+</section>
+
+<section class="note">
+  <h2>Picture an open padlock</h2>
+  <ol>
+    <li>You have a padlock and the only key that opens it.</li>
+    <li>You hand out copies of the <strong>open padlock</strong> to anyone who wants one. You keep the key.</li>
+    <li>A friend puts a note in a box and snaps your padlock shut.</li>
+    <li>Now nobody can open the box with a padlock alone. <strong>Not even your friend.</strong></li>
+    <li>You open it with your key.</li>
+  </ol>
+  <p>The open padlock is like the <strong>public key</strong>. Your key is like the <strong>private key</strong>.</p>
+</section>
+
+<section class="note">
+  <h2>But the two keys are connected. Why can’t someone work out the private one?</h2>
+  <p>That is the right question. A padlock picture can’t answer it. With real public keys, the two keys are made
+     together, using math. <strong>In principle, the private key can be worked out from the public key.</strong></p>
+  <p>It stays safe because working it out would take <strong>far too long</strong>, as far as anyone knows. The trick
+     is a job that is quick in one direction and very slow in reverse.</p>
+  <p>One well-known method, <strong>RSA</strong>, uses this one:</p>
+  <ul>
+    <li><strong>Quick:</strong> multiply two prime numbers together.</li>
+    <li><strong>Very slow, when the numbers are huge:</strong> start with the answer and find the two primes again.
+        This is called <strong>factoring</strong>.</li>
+  </ul>
+  <p>A <strong>prime</strong> is a whole number bigger than 1 that can only be divided evenly by 1 and itself.</p>
+  <p class="callout">The answer to the multiplication is part of the public key. The two primes are secret. Anyone
+     who finds them can make the private key. <strong>The secret is hidden inside a public number, and getting it
+     out is the hard part.</strong></p>
+  <p><strong>Big O</strong> describes how work grows as a problem gets bigger. As the numbers get longer, the work of
+     encrypting and decrypting grows gently. The work of factoring, using the best known methods on ordinary
+     computers, grows much faster. Real RSA numbers are enormous, typically 2,048 bits or longer.</p>
+  <p>This safety is <strong>not proven</strong>. Nobody has shown that a fast way to factor can’t exist, so the honest wording
+     is “no known practical way.”</p>
+</section>
+
+<section class="note" id="try">
+  <h2>Try it with small numbers</h2>
+  <p>This example needs only multiplying, dividing and remainders. It is a <strong>toy, not real protection</strong>.
+     Please don’t type a real password.</p>
+
+  <h3>1. Pick two secret primes and multiply them</h3>
+  <div class="inputs">
+    <label>First prime <select id="prime-a"></select></label>
+    <label>Second prime <select id="prime-b"></select></label>
+    <button id="rsa-restore" type="button" class="secondary">Restore example</button>
+  </div>
+  <p id="rsa-same-error" class="error" role="alert" hidden>Choose two different primes.</p>
+
+  <div id="rsa-output">
+    <p class="big" id="rsa-product"></p>
+    <p>That took one multiplication.</p>
+
+    <h3>2. Make the two keys</h3>
+    <ol>
+      <li>Subtract 1 from each prime, then multiply: <strong id="rsa-count"></strong>.
+          You can only do this if you know the primes.</li>
+      <li>Pick a public number. Here it is <strong id="rsa-e"></strong>.</li>
+      <li>The computer finds the matching private number, <strong id="rsa-d"></strong>, using a quick, very old method.
+          Check: <span id="rsa-private-check"></span></li>
+    </ol>
+    <p><strong>Public key</strong> (share it with anyone): <span id="rsa-public"></span><br>
+       <strong>Private key</strong> (keep it secret): <span id="rsa-private"></span></p>
+
+    <h3>3. Encrypt with the public key, decrypt with the private key</h3>
+    <div class="inputs">
+      <label>Word <input id="rsa-word" type="text" value="secret" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    </div>
+    <p id="rsa-word-error" class="error" role="alert" hidden>Enter a word using only English letters, numbers, spaces or common symbols.</p>
+    <div id="rsa-lock-output">
+      <p>Each character has a standard number. To <strong>encrypt</strong> it, multiply that number by itself until
+         you have used it as many times as the public number says. After each multiplication, keep only the
+         remainder after dividing by the product. To <strong>decrypt</strong>, do the same to the encrypted number,
+         using the private number. A computer takes a shortcut that gives the same answer.</p>
+      <div class="table-wrap">
+        <table id="rsa-table" class="rsa-table">
+          <thead><tr><th>Character</th><th>Its number</th><th>Encrypted</th><th>Decrypted</th><th>Back to text</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <p>Encrypted message: <strong class="mono" id="rsa-locked"></strong></p>
+      <p>Decrypted with the <strong>private</strong> key: <strong class="result-word" id="rsa-unlocked"></strong></p>
+      <details>
+        <summary>See the first character encrypted, one step at a time</summary>
+        <ol id="rsa-steps"></ol>
+      </details>
+      <p class="callout" id="toy-limit"><strong>This toy is not safe, even with huge primes.</strong> It encrypts one
+         character at a time with nothing random added. So anyone can encrypt every allowed character with the
+         public key and match the results, without the private key or any factoring. Real RSA needs huge, properly made keys <em>and</em> secure <strong>random padding</strong>: random extra data
+         added before encryption.</p>
+    </div>
+
+    <h3>4. Now find the private key</h3>
+    <p>Here is a different way in. A code-breaker sees only the public key. To find the primes, try dividing the
+       product by 2, 3, 5, 7 and so on.</p>
+    <button id="rsa-find" type="button">Find the primes</button>
+    <p class="mono" id="rsa-progress"></p>
+    <p class="callout" id="rsa-found" role="status"></p>
+    <p class="fine">Small primes are found quickly. For properly made keys of real size, no known method on today’s
+       computers is practical.</p>
+  </div>
+</section>
+
+<section class="note">
+  <h2>What can still go wrong</h2>
+  <ul>
+    <li><strong>A fake public key.</strong> An impostor hands you their public key and says it is your friend’s.
+        You then encrypt secrets for the impostor. That is why websites use <strong>certificates</strong>, which
+        vouch that a key belongs to a website name.</li>
+    <li><strong>A stolen private key.</strong> Whoever has it can decrypt what was encrypted for it.</li>
+    <li><strong>Future quantum computers.</strong> A large, reliable one could factor quickly. No such computer
+        capable of breaking today’s properly sized keys is publicly known, and new methods designed to resist them
+        are being adopted.</li>
+  </ul>
+  </section>
+
+<section class="note">
+  <h2>Signatures: the keys used another way</h2>
+  <p>Key pairs can also make <strong>signatures</strong>. The owner signs with the private key. If a check with a
+     public key you trust succeeds, the matching private key signed that exact data. A signature doesn’t show who
+     passed it on to you, and it doesn’t hide the data.</p>
+  <p><a href="uses.html">Next: where do your own devices use ideas like these?</a></p>
+</section>
+
+<section class="note fine">
+  <h2>Sources and further reading</h2>
+  <ul>
+    <li><a href="https://www.rfc-editor.org/info/rfc8017/">RSA standard (RFC 8017)</a></li>
+  </ul>
+</section>
+
+<script src="rsa.js"></script>
+</body>
+</html>

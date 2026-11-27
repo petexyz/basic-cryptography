@@ -1,2 +1,3 @@
 _sessions/
 .DS_Store
+node_modules/

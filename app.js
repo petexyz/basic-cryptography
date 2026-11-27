@@ -1,5 +1,11 @@
 'use strict';
 
+/*
+ * The key-search simulator on the AES page (aes.html).
+ * The searches themselves are in search.js; this file runs them in Web Workers
+ * and shows their progress.
+ */
+
 const core = searchCore();
 
 const SENTENCE = 'Four score and seven years ago our fathers brought forth on this continent, ' +
@@ -8,23 +14,24 @@ const SENTENCE = 'Four score and seven years ago our fathers brought forth on th
 const SPARSE_WEIGHT = 4;
 const WARMUP_MS = 3000;       // measure speed this long before estimating
 
-// BigInt choose(n, k)
+/** The number of ways to choose k things from n, as a BigInt. */
 function choose(n, k) {
   let r = 1n;
   for (let i = 1n; i <= BigInt(k); i++) r = (r * (BigInt(n) - BigInt(k) + i)) / i;
   return r;
 }
 
+/** The settings for the two searches at one key length (128 or 256 bits). */
 function panelsFor(bits) {
   const keyBytes = bits / 8;
   return [
     {
       mode: 'sparse',
-      title: '1. Polynomial time',
-      short: 'Clue: only 4 key bits are 1.',
+      title: `Clue: only 4 of the ${bits} switches are on`,
+      short: 'This search grows polynomially.',
       bigO: 'O(k⁴): double the key, about 16 times the work',
-      clue: `Invented weakness: the code-breaker knows that exactly 4 of the key’s ${bits} bits are 1 ` +
-        'and all the others are 0.',
+      clue: `Invented weakness: the code-breaker knows that exactly 4 of the key’s ${bits} switches (bits) ` +
+        'are on, and all the others are off.',
       analogy: `Like ${bits} light switches where you know only four are on.`,
       total: choose(bits, SPARSE_WEIGHT),
       makeKey: () => {
@@ -34,16 +41,19 @@ function panelsFor(bits) {
         const sorted = [...positions].sort((a, b) => a - b);
         return Object.assign(core.keyFromBitPositions(sorted, keyBytes), { positions: sorted });
       },
-      secretNote: (key) => `The bits that are 1 are at positions ${key.positions.map((p) => p + 1).join(', ')} (counting from 1).`,
+      secretNote: (key) => {
+        const positions = key.positions.map((position) => position + 1).join(', ');
+        return `The switches that are on are numbers ${positions} (counting from 1).`;
+      },
     },
     {
       mode: 'exhaustive',
-      title: '2. Exponential time',
-      short: `Clue: the first half. The other ${bits / 2} bits are unknown.`,
+      title: 'Clue: the first half of the key',
+      short: 'This search grows exponentially.',
       bigO: 'O(2^(k/2)): every 2 extra key bits double the work',
       clue: `Invented weakness: the code-breaker has learned the first ${bits / 2} of the key’s ${bits} bits, ` +
         `but nothing about the other ${bits / 2}. It must count through every way those could be set.`,
-      analogy: `Like a lock with ${bits} on/off switches where you are told how the first ${bits / 2} are set.`,
+      analogy: `Like ${bits} on/off switches where you are told how the first ${bits / 2} are set.`,
       total: 1n << BigInt(bits / 2),
       makeKey: () => randomBytes(keyBytes),
       secretLabel: '(shown for you; the search is given only the first half)',
@@ -84,6 +94,7 @@ const UNITS = [
   ['seconds', 1n],
 ];
 
+/** Split a number of seconds (BigInt) into years, months and so on. */
 function breakDown(totalSeconds) {
   let rest = totalSeconds;
   return UNITS.map(([name, size]) => {
@@ -93,12 +104,14 @@ function breakDown(totalSeconds) {
   });
 }
 
+/** Show a countdown in `el`. Pass null for seconds to show dashes. */
 function renderCountdown(el, seconds) {
   if (!el.children.length) {
     for (const [name] of UNITS) {
       const cell = document.createElement('div');
       cell.className = `unit unit-${name}`;
-      cell.append(document.createElement('b'), Object.assign(document.createElement('span'), { textContent: name }));
+      const label = Object.assign(document.createElement('span'), { textContent: name });
+      cell.append(document.createElement('b'), label);
       el.append(cell);
     }
   }
@@ -114,12 +127,6 @@ function renderCountdown(el, seconds) {
   el.children[0].lastChild.textContent = huge ? 'years, plus:' : 'years';
 }
 
-function shortDuration(seconds) {
-  if (seconds < 1) return 'less than a second';
-  if (seconds < 120) return `${seconds.toFixed(0)} seconds`;
-  return `${(seconds / 60).toFixed(1)} minutes`;
-}
-
 // ---------------------------------------------------------------------------
 
 let runs = [];
@@ -129,6 +136,7 @@ let generation = 0; // lets a newer reset replace one still in progress
 
 const selectedBits = () => Number(document.querySelector('input[name="bits"]:checked').value);
 
+/** Make one search's panel from the template in the page. */
 function buildPanel(config) {
   const node = document.getElementById('panel-template').content.firstElementChild.cloneNode(true);
   node.classList.add(config.mode);
@@ -146,35 +154,48 @@ function buildPanel(config) {
   };
 }
 
-// How much each clue leaves unknown, so the two can be compared fairly.
-function buildClueTable(bits) {
-  const why = {
-    sparse: ['Polynomial: only four 1 bits', 'Only the positions of the four 1s are unknown. Every other bit is then 0.'],
-    exhaustive: ['Exponential: first half known', `${bits / 2} bits are still completely unknown, in any combination.`],
-  };
-  document.getElementById('clues').replaceChildren(...panelsFor(bits).map(({ mode, total }) => {
-    const tr = document.createElement('tr');
-    const size = Math.log2(Number(total));
-    const equivalent = `${Number.isInteger(size) ? '' : 'about '}${Math.round(size)} bits`;
-    const [name, reason] = why[mode];
-    // data-label names each value when the table is stacked on a phone.
-    for (const [label, textContent] of [['', name], ['Most guesses needed', readable(total)],
-      ['As much work as trying every key of', equivalent], ['Why', reason]]) {
-      const td = Object.assign(document.createElement('td'), { textContent });
-      td.dataset.label = label;
-      tr.append(td);
+// How much searching each clue leaves, for the key length now selected.
+const IN_WORDS = {
+  128: { sparse: 'about 10.7 million', exhaustive: 'about 18 billion billion' },
+  256: { sparse: 'about 175 million', exhaustive: 'about 340 trillion trillion trillion' },
+};
+
+/** The two cards that explain how much searching each clue leaves. */
+function buildAnswers(bits) {
+  const cards = panelsFor(bits).map(({ mode, title, total }) => {
+    const sparse = mode === 'sparse';
+    const reason = sparse
+      ? 'The only mystery is which 4 switches are on. All the others must be off.'
+      : `${bits / 2} bits are still completely unknown, in any combination.`;
+    const power = bits === 128 ? '⁶⁴' : '¹²⁸';
+    const exact = sparse
+      ? `${withCommas(total)} guesses at most`
+      : `2${power}, ${readable(total)} guesses at most`;
+
+    const card = document.createElement('div');
+    card.className = `answer-card ${mode}`;
+    const parts = [['h3', title], ['strong', IN_WORDS[bits][mode]], ['small', exact], ['p', reason]];
+    for (const [tag, textContent] of parts) {
+      card.append(Object.assign(document.createElement(tag), { textContent }));
     }
-    return tr;
-  }));
+    return card;
+  });
+  document.getElementById('answers').replaceChildren(...cards);
 }
 
+// Screen readers hear only the events, never the changing gibberish.
+function announce(message) {
+  document.getElementById('announce').textContent = message;
+}
+
+/** Stop any searches and set up both panels with new keys. */
 async function reset() {
   stopAll();
   const mine = ++generation;
   document.getElementById('start').disabled = true;
   const bits = selectedBits();
   for (const el of document.querySelectorAll('.key-bits')) el.textContent = bits;
-  buildClueTable(bits);
+  buildAnswers(bits);
   const container = document.getElementById('panels');
   const plain = new TextEncoder().encode(SENTENCE);
   const next = await Promise.all(panelsFor(bits).map(async (config) => {
@@ -199,16 +220,17 @@ async function reset() {
   await timeWithKey(runs[runs.length - 1]);
 }
 
-// Show how quick unlocking is when you do have the key.
+// Show how quick decryption is when you do have the key.
 async function timeWithKey(run) {
   const REPEATS = 200;
   const start = performance.now();
   for (let i = 0; i < REPEATS; i++) await core.aesCtr(run.key, run.iv, run.cipher);
   const ms = (performance.now() - start) / REPEATS;
   document.getElementById('with-key-time').textContent =
-    `On this computer, unlocking the whole sentence with its key takes ${ms < 0.1 ? 'less than 0.1' : `about ${ms.toFixed(1)}`} thousandths of a second.`;
+    `On this computer, decrypting the whole sentence with its key takes ${ms < 0.1 ? 'less than 0.1' : `about ${ms.toFixed(1)}`} thousandths of a second.`;
 }
 
+/** Start both searches, each in its own Web Worker. */
 function startAll() {
   if (running) return;
   running = true;
@@ -236,8 +258,10 @@ function startAll() {
   }
   URL.revokeObjectURL(url);
   ticker = setInterval(tick, 200);
+  announce('Both searches started. The exponential search will not finish on this page.');
 }
 
+/** Handle a message from a search's Web Worker. */
 function onMessage(run, msg) {
   if (!run.active) return;
   if (msg.type === 'error') return fail(run, msg.message);
@@ -250,6 +274,7 @@ function onMessage(run, msg) {
   if (msg.type === 'done') finish(run, msg);
 }
 
+/** Show the key currently being tried. */
 function showGuess(run, msg) {
   run.el('guess').textContent = hex(msg.key);
   // On the last message, finish() shows the unlocked result instead.
@@ -259,7 +284,7 @@ function showGuess(run, msg) {
 // How much of the key the code-breaker really knows at this moment.
 function knownText(run) {
   if (run.config.mode === 'exhaustive') return `${run.key.length / 2} of ${run.key.length} bytes`;
-  return 'four 1s, places unknown';
+  return 'only 4 switches are on, but not which ones';
 }
 
 // Decrypt the whole message with this key, right or wrong, and show exactly what comes out.
@@ -271,23 +296,30 @@ async function showUnlocked(run, key, known) {
   const matches = output.filter((byte, i) => byte === run.plain[i]).length;
   const box = run.el('result');
   box.textContent = printable(output);
+  box.setAttribute('aria-hidden', 'true');
   box.classList.remove('locked');
   box.classList.add('scrambled');
-  run.el('readout').textContent = `Key known: ${known}. Matching by chance: ${matches} of ${output.length} characters.`;
+  run.el('readout').textContent = `Still unreadable. Key known: ${known}.`;
+  run.el('matches').textContent = `Characters matching by chance: ${matches} of ${output.length}.`;
 }
 
+/** A search has ended: show the decrypted message if the key was found. */
 async function finish(run, msg) {
   const seconds = (performance.now() - run.startedAt) / 1000;
   stop(run);
   run.el('elapsed').textContent = `${seconds.toFixed(1)} seconds`;
   if (!msg.found) {
     run.el('status').textContent = 'Finished without finding the key';
+    announce(`${run.config.title}: finished without finding the key.`);
     return;
   }
   const plain = await core.aesCtr(msg.key, run.iv, run.cipher);
-  run.el('status').textContent = 'Key found. Message unlocked.';
+  run.el('status').textContent = 'Key found. Message decrypted.';
   run.el('result').textContent = new TextDecoder().decode(plain);
   run.el('result').classList.remove('locked', 'scrambled');
+  run.el('result').removeAttribute('aria-hidden');
+  run.el('matches').textContent = '';
+  announce(`${run.config.title}: key found. Message decrypted.`);
   run.el('readout').textContent =
     `Key known: all ${run.key.length} bytes. All ${plain.length} characters match.`;
   run.node.classList.add('cracked');
@@ -297,6 +329,7 @@ async function finish(run, msg) {
     `Solved after ${withCommas(msg.tried)} guesses, so the countdown stops here.`;
 }
 
+/** Called several times a second to update the clocks and estimates. */
 function tick() {
   const now = performance.now();
   for (const run of runs) {
@@ -340,11 +373,13 @@ function tick() {
   }
 }
 
+/** Stop one search. */
 function stop(run) {
   run.active = false;
   if (run.worker) run.worker.terminate();
 }
 
+/** Stop both searches. */
 function stopAll() {
   runs.forEach(stop);
   clearInterval(ticker);
@@ -352,14 +387,17 @@ function stopAll() {
   running = false;
 }
 
+/** Stop a search that has reported an error, and say so. */
 function fail(run, message) {
   stop(run);
   run.el('status').textContent = `Error: ${message}`;
+  announce(`${run.config.title}: error. ${message}`);
 }
 
 // The table uses one round figure for speed so that its columns compare fairly.
 const TABLE_RATE = 150000; // full-speed guesses per second
 
+/** How long `guesses` would take, in the most readable unit. */
 function tableTime(guesses, perSecond) {
   const years = guesses / BigInt(perSecond) / 31556952n;
   if (years >= 1n) return `${readable(years)} years`;
@@ -369,36 +407,52 @@ function tableTime(guesses, perSecond) {
   return `${(seconds / 3600).toFixed(1)} hours`;
 }
 
-// Arithmetic only: 512 bits appears here because AES has no 512-bit version.
+/**
+ * The table of how each search grows as the key doubles.
+ * The 512-bit column is arithmetic only, because AES has no 512-bit version.
+ */
 function buildGrowthTable() {
-  const sizes = [128, 256, 512];
-  const superscript = (n) => String(n).replace(/\d/g, (d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]);
-  // [name, possible trials, how that number is worked out, speed, effect of doubling]
-  const rows = [
-    ['Polynomial, O(k⁴)', (bits) => choose(bits, SPARSE_WEIGHT),
-      (bits) => `ways to place 4 ones among ${bits} bits`, TABLE_RATE, 'Multiplied by about 16'],
-    ['Exponential, O(2^(k/2))', (bits) => 1n << BigInt(bits / 2),
-      (bits) => `2${superscript(bits / 2)} ways to fill the unknown half`, TABLE_RATE, 'The number of keys is squared'],
+  const superscript = (n) => String(n).replace(/\d/g, (digit) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[digit]);
+  const searches = [
+    {
+      name: 'Polynomial, O(k⁴)',
+      trials: (bits) => choose(bits, SPARSE_WEIGHT),
+      working: (bits) => `ways to choose which 4 of ${bits} switches are on`,
+      whenDoubled: 'Multiplied by about 16',
+    },
+    {
+      name: 'Exponential, O(2^(k/2))',
+      trials: (bits) => 1n << BigInt(bits / 2),
+      working: (bits) => `2${superscript(bits / 2)} ways to fill the unknown half`,
+      whenDoubled: 'The number of keys is squared',
+    },
   ];
-  document.getElementById('growth').replaceChildren(...rows.map(([name, trials, working, rate, effect]) => {
-    const tr = document.createElement('tr');
-    const cell = (text) => {
-      const td = Object.assign(document.createElement('td'), { textContent: text });
-      tr.append(td);
-      return td;
+
+  const rows = searches.map(({ name, trials, working, whenDoubled }) => {
+    const row = document.createElement('tr');
+        // `label` names the value when the table is stacked on a phone.
+    const addCell = (textContent, label = '') => {
+      const cell = Object.assign(document.createElement('td'), { textContent });
+      cell.dataset.label = label;
+      row.append(cell);
+      return cell;
     };
-    cell(name);
-    for (const bits of sizes) {
+    addCell(name);
+    for (const bits of [128, 256, 512]) {
       const total = trials(bits);
-      const lines = [working(bits), `Time: ${tableTime(total, rate)}`];
-      cell(`${readable(total)} trials`).append(
-        ...lines.map((textContent) => Object.assign(document.createElement('small'), { textContent })));
+      const notes = [working(bits), `Time: ${tableTime(total, TABLE_RATE)}`];
+      // On a phone the column headings are hidden, so the label carries the warning too.
+      const label = bits === 512 ? '512-bit key (hypothetical: there is no AES-512)' : `${bits}-bit key`;
+      addCell(`${readable(total)} trials`, label).append(
+        ...notes.map((textContent) => Object.assign(document.createElement('small'), { textContent })));
     }
-    cell(effect);
-    return tr;
-  }));
+    addCell(whenDoubled, 'Each time the key doubles');
+    return row;
+  });
+  document.getElementById('growth').replaceChildren(...rows);
 }
 
+/** Show a problem that affects the whole page. */
 function showPageError(message) {
   const el = document.getElementById('page-error');
   el.textContent = message;
@@ -409,7 +463,7 @@ document.getElementById('plaintext').textContent = `“${SENTENCE}”`;
 buildGrowthTable();
 
 if (!window.crypto || !crypto.subtle) {
-  showPageError('This browser does not offer AES here. Open index.html in a current browser, from disk or over https.');
+  showPageError('This browser does not offer AES here. Open aes.html in a current browser, from disk or over https.');
   document.getElementById('start').disabled = true;
 } else {
   document.getElementById('start').addEventListener('click', startAll);
@@ -419,7 +473,11 @@ if (!window.crypto || !crypto.subtle) {
     event.target.textContent = open ? 'Hide details' : 'Show details';
     event.target.setAttribute('aria-expanded', open);
   });
-  const restart = () => reset().catch((e) => showPageError(e.message));
+  const restart = () => {
+    if (runs.some((r) => r.active)) announce('Searches stopped and reset.');
+    else announce('');
+    reset().catch((e) => showPageError(e.message));
+  };
   document.getElementById('reset').addEventListener('click', restart);
   for (const input of document.querySelectorAll('input[name="bits"]')) input.addEventListener('change', restart);
   reset().catch((e) => showPageError(e.message));

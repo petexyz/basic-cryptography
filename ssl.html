@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SSL and TLS encryption · Basic Cryptography</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="ssl">
+<nav>
+  <span class="site-name">Basic Cryptography</span>
+  <a href="index.html">1. The basics</a>
+  <a href="public.html">2. Public keys</a>
+  <a href="uses.html">3. Where it’s used</a>
+  <a href="ssl.html" aria-current="page">4. SSL / TLS</a>
+  <a href="aes.html">5. Cracking AES</a>
+</nav>
+
+<header>
+  <h1>SSL: how your browser makes a private connection</h1>
+  <p>People still say <strong>SSL</strong>, but it is the old name. SSL has been retired. Secure websites now use
+     its successor, <strong>TLS</strong> (Transport Layer Security). It is the “s” in <code>https://</code>.</p>
+</header>
+
+<section class="note">
+  <h2>It has two jobs to do first</h2>
+  <ol>
+    <li><strong>Agree on a secret key</strong> with a website, while others may be watching.</li>
+    <li><strong>Check who is on the other end,</strong> so the secret isn’t shared with an impostor.</li>
+  </ol>
+  <p>Then it uses that secret to encrypt and decrypt what you send and receive, and to detect changes.</p>
+</section>
+
+<section class="note">
+  <h2>How can two strangers agree on a secret in public?</h2>
+  <p>Here is the idea with small numbers. It needs only multiplying and remainders. Everyone can see two starting
+     numbers: <strong>5</strong> and <strong>23</strong>. To “use a number 6 times” means multiply 6 copies of it
+     together. After each multiplication, keep only the remainder after dividing by 23.</p>
+  <div class="inputs">
+    <label>Your secret <select id="secret-a"></select></label>
+    <label>Website’s secret <select id="secret-b"></select></label>
+  </div>
+  <ol>
+    <li>You use 5 as many times as your secret and send the result in the open: <strong id="share-a"></strong>.</li>
+    <li>The website does the same with its secret and sends: <strong id="share-b"></strong>.</li>
+    <li id="result-a"></li>
+    <li id="result-b"></li>
+  </ol>
+  <p class="callout">You both reach the same number without ever sending it or your secrets. With numbers this
+     small, a watcher could simply try every secret. Real connections use enormous numbers, usually in an
+     elliptic-curve version of this idea, where no practical way to recover the secret is known on today’s
+     computers.</p>
+</section>
+
+<section class="note">
+  <h2>Connection simulator</h2>
+  <p>That secret isn’t enough: you also need to know who you share it with. You are connecting to a pretend site,
+     <strong>bank.example</strong>. Choose what happens, then go one step at a time.</p>
+  <fieldset class="scenarios">
+    <legend>What happens?</legend>
+    <label><input type="radio" name="scenario" value="normal" autocomplete="off" checked> A normal connection</label>
+    <label><input type="radio" name="scenario" value="fake-cert" autocomplete="off"> An impostor makes its own certificate</label>
+    <label><input type="radio" name="scenario" value="copied-cert" autocomplete="off"> An impostor copies the real certificate</label>
+    <label><input type="radio" name="scenario" value="tamper" autocomplete="off"> Someone changes your data on the way</label>
+  </fieldset>
+  <div class="inputs">
+    <button id="next" type="button">Next step</button>
+    <button id="all" type="button" class="secondary">Show all steps</button>
+    <button id="restart" type="button" class="secondary">Start over</button>
+  </div>
+  <p id="progress" class="fine" role="status"></p>
+  <p id="sim-error" class="error" hidden></p>
+  <ol id="steps" class="steps-list"></ol>
+  <p class="fine">The encryption, signatures and checks run for real in your browser, with new keys each time.
+     Nothing is sent over a network. The website, impostor and certificate authority are pretend. Real TLS is more
+     complex. For example, it also checks that the setup messages weren’t changed; this simulator leaves that
+     check out.</p>
+</section>
+
+<section class="note">
+  <h2>What <code>https://</code> does not promise</h2>
+  <ul>
+    <li>It protects data <strong>on the way</strong>. The website can still read what you send it.</li>
+    <li>It shows you reached someone holding the key for a certificate your device trusts for that name. It does
+        <strong>not</strong> show that the site is honest. A scam site can have a valid certificate for its own
+        name, so check the address.</li>
+    <li>An employer, a school or some security software can set up a device to trust its own certificate authority,
+        and may then be able to read the device’s <code>https://</code> traffic.</li>
+    <li>People watching the network can often still see <strong>which site</strong> you visit, as well as when, and
+        about how much data moves.</li>
+    <li>It can’t protect you if your own device has been taken over.</li>
+    <li>If a certificate warning appears, don’t continue.</li>
+  </ul>
+  <p><a href="aes.html">Next: why can’t a watcher just try every key?</a></p>
+</section>
+
+<section class="note fine">
+  <h2>Sources and further reading</h2>
+  <ul>
+    <li><a href="https://www.rfc-editor.org/info/rfc8446/">TLS 1.3 standard (RFC 8446)</a></li>
+    <li><a href="https://www.rfc-editor.org/info/rfc7568/">Retiring SSL 3.0 (RFC 7568)</a></li>
+    <li><a href="https://www.rfc-editor.org/info/rfc6176/">Prohibiting SSL 2.0 (RFC 6176)</a></li>
+  </ul>
+</section>
+
+<script src="ssl.js"></script>
+</body>
+</html>

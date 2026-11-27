@@ -3,153 +3,117 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>How long does it take to crack AES?</title>
+  <title>Encryption and decryption of one word · Basic Cryptography</title>
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="sim">
+<body class="basics">
 <nav>
-  <a href="basics.html">1. The basics</a>
-  <a href="index.html" aria-current="page">2. Cracking AES</a>
+  <span class="site-name">Basic Cryptography</span>
+  <a href="index.html" aria-current="page">1. The basics</a>
+  <a href="public.html">2. Public keys</a>
   <a href="uses.html">3. Where it’s used</a>
+  <a href="ssl.html">4. SSL / TLS</a>
+  <a href="aes.html">5. Cracking AES</a>
 </nav>
+
 <header>
-  <h1>How long does it take to crack a secret code?</h1>
-  <p>Two code-breakers attack a sentence locked with <strong>AES-<span class="key-bits">128</span></strong>.
-     Each gets a different <strong>invented clue</strong>.</p>
-  <div class="controls">
-    <fieldset class="key-length">
-      <legend>Key length</legend>
-      <label><input type="radio" name="bits" value="128" autocomplete="off" checked> 128 bits</label>
-      <label><input type="radio" name="bits" value="256" autocomplete="off"> 256 bits</label>
-    </fieldset>
-    <button id="start" type="button">Start both</button>
-    <button id="reset" type="button" class="secondary">Reset</button>
-    <button id="details" type="button" class="secondary" aria-expanded="false" aria-controls="panels">Show details</button>
-  </div>
-  <p id="page-error" class="error" hidden></p>
+  <h1>Encrypt and decrypt one word</h1>
+  <p><strong>Cryptography</strong> is the study of keeping information secure. <strong>Encryption</strong> uses a
+     <strong>key</strong> to scramble a message. <strong>Decryption</strong> uses a key to turn it back. In this lesson,
+     the same key does both.</p>
 </header>
 
-<main id="panels"></main>
+<section class="note math-promise">
+  <p><strong>All the math you need for this lesson is math most of us met before junior high.</strong></p>
+  <details>
+    <summary>Which math?</summary>
+    <p>Adding, doubling, and telling same from different.</p>
+  </details>
+</section>
 
-<template id="panel-template">
-  <article class="panel">
-    <h2 class="p-title"></h2>
-    <p class="p-short"></p>
-
-    <p class="p-result locked">Locked. Press Start.</p>
-    <p class="p-readout"></p>
-
-    <h3>Time left <small>(worst case)</small></h3>
-    <div class="countdown" role="timer"></div>
-
-    <progress max="1" value="0" aria-label="Share of guesses tried"></progress>
-    <dl>
-      <dt>Status</dt><dd class="p-status">Waiting</dd>
-      <dt>Guesses made</dt><dd class="p-tried">0</dd>
-    </dl>
-
-    <div class="p-details">
-      <p class="p-bigo"></p>
-      <p class="p-clue"></p>
-      <p class="p-analogy"></p>
-      <p class="p-estimate">Press “Start both” to measure your computer’s speed.</p>
-      <dl>
-        <dt>Most guesses needed</dt><dd class="p-total"></dd>
-        <dt>Time running</dt><dd class="p-elapsed">0.0 seconds</dd>
-      </dl>
-
-      <h3 class="p-guess-label">Current guess at the key</h3>
-      <code class="p-guess mono">—</code>
-
-      <h3>Secret key <small class="p-secret-label">(shown for you; the search does not read it)</small></h3>
-      <code class="p-secret mono"></code>
-      <p class="p-secret-note"></p>
-
-      <h3>Starting counter (IV) <small>(not secret)</small></h3>
-      <code class="p-iv mono"></code>
-
-      <h3>Encrypted text</h3>
-      <code class="p-cipher mono scroll"></code>
+<section class="note">
+  <h2>Try it</h2>
+  <p>This is a <strong>toy for learning, not real protection</strong>. Please don’t type a real password.</p>
+  <div class="inputs">
+    <label>Word <input id="word" type="text" value="secret" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <label>Key <input id="key" type="text" value="KEY" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <button id="restore" type="button" class="secondary">Restore example</button>
+  </div>
+  <p class="fine">Up to 12 English letters, numbers, spaces or common symbols. Capitals matter. A short key is
+     repeated along the word.</p>
+  <p id="input-error" class="error" role="alert" hidden></p>
+  <div class="needs-input">
+    <p>Encrypted:</p>
+    <p class="big mono" id="cipher"></p>
+    <p class="fine">This is the encrypted data written in <strong>hex</strong>, a computer shorthand. We use it because
+       some results can’t be shown as characters. Hex itself hides nothing.</p>
+    <p><strong>Below, it is decrypted again.</strong> Change one letter in the <em>decryption</em> key box and see what
+       comes back.</p>
+    <div class="inputs">
+      <label>Key used to decrypt <input id="unlock-key" type="text" value="KEY" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
     </div>
-  </article>
-</template>
-
-<section class="note">
-  <h2>What you are watching</h2>
-  <p>One sentence is locked twice, with a different key each time. Each box above shows the <strong>whole message as the current key guess
-     unlocks it</strong>. It stays scrambled until the entire key is right. What matters is
-     <strong>how many possible keys each clue leaves</strong>, not how big the clue sounds.</p>
-  <blockquote id="plaintext"></blockquote>
-  <p class="fine">Changing the key length makes new keys and resets both searches. At 256 bits, the
-     polynomial search takes much longer: often several minutes.</p>
+    <p>Decrypted:</p>
+    <p class="big result-word" id="decrypted"></p>
+    <p id="decrypt-verdict" role="status"></p>
+  </div>
+  <p class="callout">Widely used encryption methods are usually public. The secret is the key.</p>
 </section>
 
-<section class="note">
-  <h2>With the key vs. without it</h2>
-  <p><strong>With the key,</strong> unlocking is quick: the work grows in step with the length of the message,
-     written O(n). <span id="with-key-time"></span></p>
-  <p><strong>Without the key,</strong> a code-breaker has to search for it. With a random key and no clues, there
-     is no known practical way to find it: AES-128 has 2<sup>128</sup> possible keys. <strong>Both searches above
-     give the code-breaker an invented clue.</strong> These are teaching examples, not flaws in AES. The second
-     clue, half of the key, sounds like the bigger one, but it leaves far more work.</p>
-</section>
-
-<section class="note">
-  <h2>Which clue really helps the most?</h2>
-  <p>Seeing half the key sounds like knowing more than knowing that four bits are 1. To compare the clues fairly,
-     count <strong>what is still unknown</strong>. These figures are for a <span class="key-bits">128</span>-bit key.</p>
+<section class="note wide needs-input">
+  <h2>One character, as eight switches</h2>
+  <p>In this lesson, each character is stored as eight on/off switches, called <strong>bits</strong>. Here are the first
+     character of your word and the first character of your key. The rule:
+     <strong>where the key switch is on, flip the message switch. Where it is off, leave it alone.</strong></p>
+  <div class="table-wrap"><table class="bits" id="switches"></table></div>
+  <p><strong>Flip twice to undo.</strong> Use the same key switches again, and every switch you flipped flips back.</p>
+  <h3>This rule is called XOR</h3>
+  <p>XOR (“exclusive or”) compares two bits, writing on as 1 and off as 0. The answer is
+     <strong>1 if they are different</strong> and <strong>0 if they are the same</strong>.</p>
   <div class="table-wrap">
-    <table class="stack">
-      <thead><tr><th>Search and clue</th><th>Most guesses needed</th><th>As much work as trying every key of</th><th>Why</th></tr></thead>
-      <tbody id="clues"></tbody>
+    <table class="bits">
+      <tr><th scope="row">Message bit</th><td>0</td><td>0</td><td>1</td><td>1</td></tr>
+      <tr><th scope="row">Key bit</th><td>0</td><td>1</td><td>0</td><td>1</td></tr>
+      <tr><th scope="row">XOR result</th><td>0</td><td>1</td><td>1</td><td>0</td></tr>
     </table>
   </div>
-  <p>Think of a row of on/off switches. Being told “only four are on” also tells you that <strong>all the others
-     are off</strong>. You just don’t know which four. Being told how the first half are set says
-     <strong>nothing at all</strong> about the second half: every one of those switches could be either way.</p>
-  <p><strong>Knowing part of the key does not reveal part of the message.</strong> Each panel shows the whole
-     message as its current guess unlocks it. If even one bit of the key is wrong, AES produces gibberish, even when
-     the rest of the key is right. A few characters may match by chance. A partly known key only shrinks the
-     <em>search</em>.</p>
-  <p class="callout">Learning half the key does <em>not</em> cut the work in half. It cuts it enormously, to about
-     the square root of the original number of keys. What is left is still enormous, and every 2 bits added to the
-     key still double it.</p>
 </section>
 
 <section class="note">
-  <h2>What “Big O” means: keep doubling the key length</h2>
-  <p>Big O describes how the work <em>grows</em> as the problem gets bigger, which a single run can’t show.
-     Here <em>k</em> is the key length in bits. Each box shows the <strong>possible trials</strong> (the most guesses the search
-     could need), how that number is worked out, and the time to try them all.</p>
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th>Search</th><th>128-bit key</th><th>256-bit key</th><th>512-bit key<small>hypothetical</small></th><th>Each time the key doubles</th></tr></thead>
-      <tbody id="growth"></tbody>
-    </table>
-  </div>
-  <p><strong>There is no AES-512.</strong> AES keys are 128, 192 or 256 bits long. The 512-bit column is
-     arithmetic only, showing what the same two searches would face with a key that long, so there is no live
-     512-bit run.</p>
-  <p class="fine">Times assume 150,000 guesses per second for both searches, a round
-     figure for illustration. The countdowns
-     above use their own speeds.</p>
-  <p>The polynomial case stays polynomial only because the number of 1 bits is fixed at 4,
-     however long the key gets.</p>
+  <details>
+    <summary>Optional: where the switches come from (binary and hex)</summary>
+    <p>Computers store everything, including letters, as <strong>bits</strong>: 0s and 1s. A group of 8 bits is a
+       <strong>byte</strong>. A standard table called ASCII gives each English letter a number. A small
+       <strong>s</strong> is 115.</p>
+    <p>In binary, each position is worth twice as much as the one to its right. Add up the positions that hold a 1:</p>
+    <div class="table-wrap">
+      <table class="bits">
+        <tr><th scope="row">Position is worth</th><td>128</td><td>64</td><td>32</td><td>16</td><td>8</td><td>4</td><td>2</td><td>1</td></tr>
+        <tr><th scope="row">Bits for “s”</th><td>0</td><td>1</td><td>1</td><td>1</td><td>0</td><td>0</td><td>1</td><td>1</td></tr>
+      </table>
+    </div>
+    <p>64 + 32 + 16 + 2 + 1 = <strong>115</strong>, so “s” is <code>01110011</code>.</p>
+
+    <h3>Hex: a shorter way to write binary</h3>
+    <p>Long strings of bits are hard to read. <strong>Hexadecimal</strong> (“hex”) uses 16 symbols, 0–9 and A–F.
+       Each hex symbol stands for exactly 4 bits, so one byte is always 2 hex symbols.</p>
+    <div class="table-wrap">
+      <table class="bits"><tbody id="hex-table"></tbody></table>
+    </div>
+    <p>Split “s” into two halves: <code>0111</code> is <strong>7</strong> and <code>0011</code> is <strong>3</strong>.
+       So “s” is <strong>73</strong> in hex. Hex does not hide anything. It is just another way to write the same bits.</p>
+  </details>
 </section>
 
 <section class="note">
-  <h2>The takeaway</h2>
-  <p>AES with a randomly chosen key holds up. What puts a message at risk is a system that leaks clues
-     or a key that is predictable.</p>
-  <p class="fine">About this demo: it uses AES in counter (CTR) mode. The two full searches assume the code-breaker
-     knows the message begins “Four score and s”, which is how they recognise the right key. Real systems
-     commonly use AES-GCM, which also detects tampering. Speeds are for this web page on this computer, and specialised hardware is far faster. It is still
-     nowhere near enough to try every possible AES key. Leaking half of a 128-bit key is different: it leaves
-     2<sup>64</sup> possibilities, which a large enough effort could search. “Exponential” describes how fast
-     the work grows, not whether a particular size is safe.</p>
+  <h2>This is a lesson, not real protection</h2>
+  <p>A short key that repeats leaves patterns. In the starting example, both letter <strong>e</strong>s line up with
+     the key letter <strong>E</strong>, so both become <strong>20</strong> in hex. Code-breakers can use patterns like
+     this. Also, someone who knows or guesses part of the message, has the matching encrypted text and knows where
+     they line up can work out that part of the key.</p>
+  <p><strong>AES</strong>, a widely used method, is much stronger than this toy.</p>
+  <p><a href="public.html">Next: how could you share a key if others may be listening?</a></p>
 </section>
 
-<script src="search.js"></script>
-<script src="app.js"></script>
+<script src="basics.js"></script>
 </body>
 </html>

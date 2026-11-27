@@ -1,0 +1,14 @@
+{
+  "name": "basic-cryptography",
+  "private": true,
+  "description": "A plain-language website about cryptography. The site itself needs no build step.",
+  "scripts": {
+    "test": "\"$npm_node_execpath\" --test --experimental-test-coverage --test-coverage-exclude=\"tests/**\" --test-coverage-exclude=\"node_modules/**\" --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 tests/*.test.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "jsdom": "^29.1.1"
+  }
+}
